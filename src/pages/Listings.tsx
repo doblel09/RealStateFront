@@ -1,7 +1,12 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Link, useNavigate } from "react-router-dom";
 import { agentStore } from "@/store/AgentStore";
+import type { OfferType } from "@/type/types";
+import Modal from "@/components/Modal";
+import { OFFER_STATUS } from "@/constants";
+import OfferManagement from "@/components/OfferManagement";
+import { offerStore } from "@/store/OfferStore";
 
 
 const getStatusColor = (isAvailable: boolean) => {
@@ -12,9 +17,12 @@ const getStatusColor = (isAvailable: boolean) => {
 
 
 const Listings = () => {
+  const [offersModal, setOffersModal] = useState(false);
+  const [selectedOffers, setSelectedOffers] = useState<OfferType[]>([]);
+  const {updateOffer} = offerStore();
   const auth = useAuth();
   const navigate = useNavigate();
-  const { listings, fetchAgentListings, deleteAgentListing } = agentStore();
+  const { data, fetchAgentListings, deleteAgentListing, updateListingStatus } = agentStore();
   const user = auth?.user;
 
   useEffect(() => {
@@ -32,10 +40,49 @@ const Listings = () => {
 
   const handleDeleteListing = async (id: number) => {
     await deleteAgentListing(id);
-    listings.filter(listing => listing.id !== id);
     console.log(`Delete listing with ID: ${id}`);
   };
 
+  const handleOfferModal = (offers?: OfferType[] | null): void => {
+    // If offers are provided, open modal and set selected offers; otherwise close modal and clear offers.
+    if (offers && offers.length > 0) {
+      setSelectedOffers(offers);
+      setOffersModal(true);
+    } else {
+      setSelectedOffers([]);
+      setOffersModal(false);
+    }
+  };
+
+  const handleOfferAction = async (id: number, action: 'accept' | 'reject') => {
+    const offer = selectedOffers.find(offer => offer.id === id);
+    if (!offer) return;
+
+    const newStatus = action === 'accept' ? OFFER_STATUS.ACCEPTED : OFFER_STATUS.REJECTED;
+    const updatedOffer: OfferType = { ...offer, status: newStatus };
+    try {
+        await updateOffer(updatedOffer);
+
+        if (action === 'accept') {
+        updateListingStatus(offer.propertyId);
+        setSelectedOffers(prevOffers =>
+          prevOffers.map(o =>
+            o.id === id ? updatedOffer : { ...o, status: OFFER_STATUS.REJECTED }
+          )
+        );
+
+
+      } else {
+        setSelectedOffers(prevOffers =>
+          prevOffers.map(o =>
+            o.id === id ? updatedOffer : o
+          )
+        );
+      }
+    } catch (error) {
+      console.error("Error updating offer:", error);
+    }
+  };
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -47,21 +94,24 @@ const Listings = () => {
         </Link>
       </div>
 
+      <Modal isOpen={offersModal} onClose={handleOfferModal}>
+        <OfferManagement propertyOffers={selectedOffers} handleOfferAction={handleOfferAction} handleOfferModal={handleOfferModal} />
+      </Modal>
       {/* Mobile Cards (visible on small screens) */}
       <div className="md:hidden space-y-4">
-        {listings.map((listing) => (
+        {data?.properties?.map((listing) => (
           <div key={listing.id} className="bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
             <div className="mb-3">
-              <h3 className="font-medium text-gray-900 text-sm mb-2">{listing.description}</h3>
+              <Link to={`/details?id=${listing.id}`} className="font-medium text-gray-900 text-sm mb-2">{listing.description}</Link>
               <div className="flex items-center justify-between mb-2">
                 <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(listing.isAvailable)}`}>
                   {listing.isAvailable ? 'Available' : 'Not Available'}
                 </span>
-                <span className="text-sm text-gray-600">{listing.offers.length} offers</span>
+                <span className="text-sm text-gray-600">{listing?.offers?.length} offers</span>
               </div>
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
-              <button className="text-blue-600 hover:text-blue-800">View Offers</button>
+              <button className={listing.offers?.length === 0 ? "text-gray-500 cursor-not-allowed" : "text-blue-600 hover:text-blue-800"}>View Offers</button>
               <span className="text-gray-300">|</span>
               <Link to={`/manage-listing/${listing.id}`} className="text-blue-600 hover:text-blue-800">Edit</Link>
               <span className="text-gray-300">|</span>
@@ -84,20 +134,20 @@ const Listings = () => {
               </tr>
             </thead>
             <tbody>
-              {listings.map((listing, index) => (
+              {data?.properties?.map((listing, index) => (
                 <tr key={listing.id} className={`border-b border-gray-100 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}`}>
                   <td className="py-4 px-4 text-gray-900 text-sm lg:text-base">
-                    <div className="max-w-xs lg:max-w-none truncate">{listing.description}</div>
+                    <Link to={`/details?id=${listing.id}`} className="max-w-xs lg:max-w-none truncate">{listing.description}</Link>
                   </td>
                   <td className="py-4 px-4">
                     <span className={`px-2 lg:px-3 py-1 rounded-full text-xs lg:text-sm font-medium ${getStatusColor(listing.isAvailable)}`}>
                       {listing.isAvailable ? 'Available' : 'Not Available'}
                     </span>
                   </td>
-                  <td className="py-4 px-4 text-gray-900 text-center text-sm lg:text-base">{listing.offers.length}</td>
+                  <td className="py-4 px-4 text-gray-900 text-center text-sm lg:text-base">{listing?.offers?.length}</td>
                   <td className="py-4 px-4">
                     <div className="flex flex-col lg:flex-row lg:space-x-2 space-y-1 lg:space-y-0 text-xs lg:text-sm">
-                      <button className="text-blue-600 hover:text-blue-800 text-left">View Offers</button>
+                      <button onClick={() => handleOfferModal(listing.offers)} className={listing.offers?.length === 0 ? "text-gray-500 cursor-not-allowed" : "text-blue-600 hover:text-blue-800"}>View Offers</button>
                       <span className="text-gray-300 hidden lg:inline">|</span>
                       <Link to={`/manage-listing/${listing.id}`} className="text-blue-600 hover:text-blue-800 text-left">Edit</Link>
                       <span className="text-gray-300 hidden lg:inline">|</span>

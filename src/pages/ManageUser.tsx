@@ -2,16 +2,19 @@ import {z} from 'zod'
 import Input from "@/components/Manage/Input"
 import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Submit from '@/components/Submit';
 import { useAuth } from '@/hooks/useAuth';
 import { userStore } from '@/store/UserStore';
 import { useNavigate } from 'react-router-dom';
+import { getBlobUrl } from '@/lib/blob';
+  
 
 const ManageUser = () => {
   const auth = useAuth();
   const navigate = useNavigate();
   const { isLoading, updateUser } = userStore();
+  const [userImage, setUserImage] = useState<string>("/default-profile.png");
   const UserSchema = z.object({
     firstName: z.string().min(1, "First name should be at least 1 character").max(20, "First name should be at most 20 characters"),
     lastName: z.string().min(1, "Last name should be at least 1 character").max(20, "Last name should be at most 20 characters"),
@@ -69,6 +72,7 @@ const ManageUser = () => {
     setValue("email", auth?.user?.email || "");
     setValue("phoneNumber", auth?.user?.phoneNumber || "");
     setValue("cedula", auth?.user?.cedula || "");
+    setUserImage(getBlobUrl(auth?.user?.profilePicture) ?? "/default-profile.png");
   }, [auth?.user]);
 
   type UserData = z.infer<typeof UserSchema>;
@@ -79,6 +83,14 @@ const ManageUser = () => {
     } = useForm<UserData>({
       resolver: zodResolver(UserSchema) as Resolver<UserData>
     });
+
+  const handleProfilePictureChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      URL.revokeObjectURL(userImage); // Liberar la URL anterior
+      setUserImage(URL.createObjectURL(file));
+    }
+  };
 
   const onSubmit = async (data: UserData) => {
     const formData = new FormData();
@@ -125,7 +137,8 @@ const ManageUser = () => {
         <label htmlFor="profilePicture" className="block md:inline-block">
           Change profile picture
         </label>
-        <input type="file" id="profilePicture" accept="image/*" {...register("profilePicture")} />
+        <img src={userImage} alt="Profile" className="w-16 h-16 rounded-full mb-2" />
+        <input type="file" id="profilePicture" accept="image/*" {...register("profilePicture")} onChange={handleProfilePictureChange} className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-[#EBF2EB] file:text-[#619154] hover:file:bg-[#D6E5D1]"/>
         {errors.profilePicture && (
           <span className="text-red-500 text-sm mt-1">
             {typeof errors.profilePicture?.message === "string" ? errors.profilePicture?.message : "Invalid file type"}

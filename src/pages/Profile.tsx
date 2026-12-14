@@ -2,6 +2,7 @@ import { useAuth, type User } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import PersonLogo from '@/assets/person-button.svg';
 import { useEffect, useState } from 'react';
+import { getBlobUrl } from '@/lib/blob';
 
 const Profile = () => {
   const auth = useAuth();
@@ -15,13 +16,7 @@ const Profile = () => {
   }, [auth?.user]);
 
   const getProfilePicture = () => {
-    if (user?.profilePicture) {
-      const baseUrl = import.meta.env.VITE_BACKEND_BASE_URL || 'http://localhost:5000';
-      const cleanBaseUrl = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
-      const cleanPicture = user.profilePicture.startsWith('/') ? user.profilePicture : `/${user.profilePicture}`;
-      return `${cleanBaseUrl}${cleanPicture}`;
-    }
-    return PersonLogo;
+    return getBlobUrl(user?.profilePicture) ?? PersonLogo;
   };
 
   const handleEditProfile = () => {

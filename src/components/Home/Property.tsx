@@ -1,6 +1,7 @@
 import LandscapePlaceholder from '@/assets/landscape-placeholder.svg'
 import type { PropertyType } from '@/type/types';
 import { Link } from 'react-router-dom';
+import { getBlobUrl } from '@/lib/blob';
 
 const GetPropertyDetails = ({
     roomCount,
@@ -26,7 +27,7 @@ const Property = ({ id, uniqueCode, price, sizeInSquareMeters, roomCount, bathro
         }).format(amount);
         };
 
-    const mainImage = images?.[0] ? import.meta.env.VITE_BACKEND_BASE_URL + images?.[0] : LandscapePlaceholder;
+    const mainImage = getBlobUrl(images?.[0]) ?? LandscapePlaceholder;
 
   return (
     

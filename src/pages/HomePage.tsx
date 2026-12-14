@@ -5,9 +5,9 @@ import { propertyStore } from '@/store/PropertyStore'
 import Property from '@/components/Home/Property'
 
 function HomePage() {
-  const {fetchProperties, properties } = propertyStore()
+  const {fetchProperties, data } = propertyStore()
   useEffect(() => {
-     fetchProperties()
+     fetchProperties(null)
   }, [])
 
   useTitle('Real State App - Home Page')
@@ -15,7 +15,7 @@ function HomePage() {
     <div className='w-full'>        
       <h1 className="text-2xl font-bold">Homes for you</h1>
       <ListHouseContainer>
-        {properties.map((property) => (
+        {data?.properties?.map((property) => (
           <Property key={property.id} {...property} />
         ))}
       </ListHouseContainer>

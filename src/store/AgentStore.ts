@@ -8,7 +8,7 @@ export const agentStore = create<AgentStore>((set) => ({
     error: null,
     agent: null,
     agents: [],
-    listings: [],
+    data: null,
     fetchAgents: async () => {
         set({ isLoading: true });
         try {
@@ -35,7 +35,7 @@ export const agentStore = create<AgentStore>((set) => ({
         set({ isLoading: true });
         try {
             const response = await axiosInstance.get(`/agent/${id}/properties`);
-            set((state) => state.agent ? { agent: { ...state.agent, properties: response.data } } : { agent: state.agent });
+            set((state) => state.agent ? { agent: { ...state.agent, properties: response.data.properties } } : { agent: state.agent });
         } catch (error) {
             set({ error: (error as AxiosError).message });
         } finally {
@@ -46,7 +46,7 @@ export const agentStore = create<AgentStore>((set) => ({
         set({ isLoading: true });
         try {
             const response = await axiosInstance.get(`/agent/${id}/properties`);
-            set({ listings: response.data });
+            set({ data: response.data });
         } catch (error) {
             set({ error: (error as AxiosError).message });
         } finally {
@@ -58,12 +58,20 @@ export const agentStore = create<AgentStore>((set) => ({
         try {
             await axiosInstance.delete(`/property/${id}`);
             set((state) => ({
-                listings: state.listings.filter(listing => listing.id !== id)
+                data: state.data ? { ...state.data, properties: (state.data.properties ?? []).filter((listing) => listing.id !== id) } : null
             }));
         } catch (error) {
             set({ error: (error as AxiosError).message });
         } finally {
             set({ isLoading: false });
         }
+    },
+    updateListingStatus: (id: number) => {
+        set((state) => ({
+            data: state.data ? { ...state.data, properties: (state.data.properties ?? []).map((listing) =>
+                listing.id === id ? { ...listing, isAvailable: false } : listing
+            )
+        } : null
+        }));
     }
 }));

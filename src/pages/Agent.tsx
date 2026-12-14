@@ -5,6 +5,7 @@ import { agentStore } from "@/store/AgentStore";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect } from "react";
 import PersonLogo from '@/assets/person-button.svg';
+import { getBlobUrl } from '@/lib/blob';
 
 const Agent = () => {
   const { id } = useParams();
@@ -19,10 +20,7 @@ const Agent = () => {
   }, [id]);
 
   const getProfilePicture = (picture: string | null) => {
-    if (picture) {
-      return import.meta.env.VITE_BACKEND_BASE_URL + picture;
-    }
-    return PersonLogo;
+    return getBlobUrl(picture) ?? PersonLogo;
   };
 
   return (
