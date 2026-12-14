@@ -109,14 +109,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           profilePicture: response.data.profilePicture
         };
         setUser(userData);
-        setRoles(response.data.roles);
+        // Use the roles from the response: the `roles` state isn't updated until the next render.
+        const userRoles: string[] = response.data.roles ?? [];
+        setRoles(userRoles);
         setToken(response.data.jwToken);
         localStorage.setItem("site", response.data.jwToken);
-        if (roles && roles.includes("Agent")){
-          navigate("/listings");
-        } else {
-          navigate("/");
-        }
+        navigate(userRoles.includes("Agent") ? "/listings" : "/");
         return { success: true };
       } catch (err) {
         return { success: false, message: getLoginErrorMessage(err) };
