@@ -32,7 +32,7 @@ const Login = () => {
     
     const login = await auth?.login(email, password);
     if (!login?.success) {
-      setError(login?.message || "Hay bobo");
+      setError(login?.message || "Login failed. Please try again.");
     }
   };
 

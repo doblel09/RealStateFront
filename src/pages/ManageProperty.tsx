@@ -2,7 +2,7 @@ import Input from "@/components/Manage/Input"
 import Select from "@/components/Manage/Select";
 import Submit from "@/components/Submit";
 import { useNavigate, useParams } from "react-router-dom";
-import { useForm, type SubmitHandler, type Resolver, type FieldError } from 'react-hook-form';
+import { useForm, type SubmitHandler, type Resolver } from 'react-hook-form';
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { propertyStore } from "@/store/PropertyStore";
@@ -11,13 +11,9 @@ import { propertyTypeStore } from "@/store/PropertyTypeStore";
 import useImprovementStore from "@/store/ImprovementStore";
 import {z} from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-
-type PropertyImage = {
-  id: string;
-  url: string;
-  name: string;
-  originalPath?: string; // Para almacenar la ruta original del backend
-};
+import type { PropertyImage } from "@/type/types";
+import ImagePreview from "@/components/Manage/ImagePreview";
+import { getBlobUrl } from "@/lib/blob";
 
 const ManageProperty = () => {
   const {id} = useParams();
@@ -30,21 +26,11 @@ const ManageProperty = () => {
   description: z.string().min(10, "Description must be at least 10 characters long").max(500, "Description must be at most 500 characters long"),
   bathroomCount: z.number(),
   roomCount: z.number(),
-  sizeInSquareMeters: z.number().min(1, "Size must be a positive number"),
+  sizeInSquareMeters: z.float32().min(1, "Size must be a positive number"),
   uniqueCode: z.string().optional(),
   price: z.number().min(1, "Price must be a positive number"),
   propertyTypeId: z.string().min(1, "Property type is required"),
   saleTypeId: z.string().min(1, "Sale type is required"),
-  images: z
-  .array(
-    z.instanceof(File)
-    .refine((file)=> file.size <= 5 * 1024 * 1024, "Máx 5MB")
-    .refine(
-          (file) => ["image/png", "image/jpeg", "image/jpg"].includes(file.type),
-          "Solo PNG o JPG")
-    )
-    .min(id ? 0 : 1, "Debe subir al menos una imagen")
-    .max(5, "Máximo 5 imágenes").default([]),
   deletedImages: z.array(z.string()).optional(),
   isAvailable: z.boolean().optional(),
   improvements: z.array(z.number()).default([]),
@@ -65,10 +51,10 @@ type PropertyData = z.infer<typeof PropertySchema>;
   const {propertyTypes, fetchPropertyTypes} = propertyTypeStore();
   const {improvements, fetchImprovements} = useImprovementStore();
   const [amenities, setAmenities] = useState<number[]>([]);
-  const [newImages, setNewImages] = useState<File[]>([]);
+  const [newImages, setNewImages] = useState<PropertyImage[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [backendError, setBackendError] = useState<string | null>();
-  const handleDeleteImage = (imageId: string) => {
+  const handleDeleteCurrentImage = (imageId: string) => {
     const imageToDelete = currentImages.find(img => img.id === imageId);
     if (imageToDelete?.originalPath) {
       // Agregar la ruta original a deletedImages
@@ -76,6 +62,18 @@ type PropertyData = z.infer<typeof PropertySchema>;
     }
     // Remover de currentImages
     setCurrentImages(prev => prev.filter(img => img.id !== imageId));
+  };
+
+  const handleDeleteNewImage = (imageId: string) => {
+    setNewImages(prev => {
+      const image = prev.find(img => img.id === imageId);
+
+      if (image && image.file) {
+        // Revocar la URL del objeto para liberar memoria
+        URL.revokeObjectURL(image.url);
+      }
+      return prev.filter(img => img.id !== imageId);
+    });
   };
 
   const watchedAmenities = watch("improvements", amenities);
@@ -95,16 +93,27 @@ type PropertyData = z.infer<typeof PropertySchema>;
 
   const handleNewImagesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    setNewImages(files);
+
+    setNewImages(i => i.concat(files.map((file, index) => ({
+      id: (i.length + index + 1).toString(),
+      url: URL.createObjectURL(file),
+      name: file.name,
+      file: file
+    }))));
   };
 
   const onSubmit: SubmitHandler<PropertyData> = async (data) => {
     setIsSubmitting(true);
     setBackendError(null);
-    console.log('Form data received:', data);
 
-    if (property && property?.images.length == deletedImages.length && newImages.length === 0){
+    const totalImages = currentImages.length + newImages.length;
+    if (totalImages === 0) {
       setBackendError("Debe subir al menos una imagen");
+      setIsSubmitting(false);
+      return;
+    }
+    if (totalImages > 5) {
+      setBackendError("Máximo 5 imágenes");
       setIsSubmitting(false);
       return;
     }
@@ -122,7 +131,6 @@ type PropertyData = z.infer<typeof PropertySchema>;
       formData.append('saleTypeId', data.saleTypeId);
       formData.append('agentId', auth?.user?.id || '');
       formData.append('uniqueCode', data.uniqueCode || '');
-      console.log('Basic property data appended');
 
       // ✅ Amenities desde el estado local (hasta que se integre completamente)
       if (amenities.length > 0) {
@@ -133,14 +141,16 @@ type PropertyData = z.infer<typeof PropertySchema>;
 
       // ✅ Nuevas imágenes desde el estado local
       if (newImages.length > 0) {
-        newImages.forEach((file, index) => {
-          if (file instanceof File) {
-            formData.append('images', file, file.name);
-            console.log(`Image ${index}:`, file.name, file.type, file.size);
+        newImages.forEach((image, index) => {
+          if (image.file instanceof File) {
+            formData.append('images', image.file, image.file.name);
+            console.log(`Image ${index}:`, image.file.name, image.file.type, image.file.size);
           }
         });
         console.log('New images appended:', newImages.length);
       }
+
+      console.log('FormData entries:', Array.from(formData.entries()));
 
       if (id) {
         // ✅ Editar propiedad existente
@@ -165,11 +175,18 @@ type PropertyData = z.infer<typeof PropertySchema>;
         await createProperty(formData);
         console.log('Property created successfully');
       }
+      // Liberar memoria de las previews y resetear estado antes de salir
+      newImages.forEach((image) => {
+        if (image.file instanceof File) URL.revokeObjectURL(image.url);
+      });
+      setNewImages([]);
+      setDeletedImages([]);
+
       navigate('/listings');
       
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error submitting property:', error);
-      setBackendError(error.message || 'An error occurred. Please try again.');
+      setBackendError(error instanceof Error ? error.message : 'An error occurred. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -191,7 +208,7 @@ type PropertyData = z.infer<typeof PropertySchema>;
     } else {
       propertyStore.setState({ property: null });
     }
-  }, [id, auth?.roles, navigate]);
+  }, [id]);
 
   useEffect(() => {
       setValue("description", property ? property.description : '');
@@ -210,10 +227,10 @@ type PropertyData = z.infer<typeof PropertySchema>;
       if (property && id) {
       setAmenities(property.improvements?.map(improvement => improvement.id) || []);
 
-      // Configurar imágenes actuales con rutas originales
+      // Configurar imágenes actuales con la ruta cruda para deletedImages
       setCurrentImages(property.images?.map((img, index) => ({
         id: (index + 1).toString(),
-        url: import.meta.env.VITE_BACKEND_BASE_URL + img,
+        url: getBlobUrl(img) ?? img,
         name: img.split('/').pop() || `image-${index + 1}`,
         originalPath: img
       })) || []);
@@ -268,7 +285,7 @@ type PropertyData = z.infer<typeof PropertySchema>;
         <Input
           id="property-size"
           placeholder="Size in square meters"
-          type="number"
+          type="float"
           register={register('sizeInSquareMeters', {valueAsNumber: true})}
           error={errors.sizeInSquareMeters?.message}
         />
@@ -297,36 +314,27 @@ type PropertyData = z.infer<typeof PropertySchema>;
           error={errors.price?.message}
         />
 
-        {/* Current Images Section - Only show when editing */}
-        {id && currentImages.length > 0 && (
           <div className="space-y-3">
             <label className="block text-sm font-medium text-gray-700">
               Current Images:
             </label>
+        {/* Current Images Section - Only show when editing */}
+        
+          <>
             <div className="grid grid-cols-2 gap-3">
-              {currentImages.map((image) => (
-                <div key={image.id} className="relative group">
-                  <img 
-                    src={image.url} 
-                    alt={image.name}
-                    className="w-full h-24 object-cover rounded-lg border border-gray-200"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteImage(image.id)}
-                    className="absolute top-2 right-2 bg-red-500 hover:bg-red-600 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-                    title="Delete image"
-                  >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                  </button>
-                  <p className="text-xs text-gray-500 mt-1 truncate">{image.name}</p>
-                </div>
+              {id && currentImages.length > 0 && (
+              currentImages.map((image) => (
+                <ImagePreview image={image} onDelete={handleDeleteCurrentImage} />)
               ))}
+
+              {newImages.map((image) => (
+              <ImagePreview image={image} onDelete={handleDeleteNewImage} />
+            ))}
             </div>
-          </div>
-        )}
+          </>
+        
+        
+        </div>
 
         <div className="space-y-2">
           <label htmlFor="property-image" className="block text-sm font-medium text-gray-700">
@@ -342,7 +350,6 @@ type PropertyData = z.infer<typeof PropertySchema>;
             className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-[#EBF2EB] file:text-[#619154] hover:file:bg-[#D6E5D1]"
           />
         </div>
-        {errors.images && (<p className="text-sm text-red-600">{(errors.images as FieldError).message}</p>)}
         <Submit
           formId="property-form"
           submitText={isSubmitting ? "Saving..." : (id ? "Update Property" : "List Property")}

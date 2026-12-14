@@ -18,6 +18,7 @@ import PrivateRoute from '@/pages/PrivateRoute'
 import PublicRoute from '@/pages/PublicRoute'
 import ManageUser from '@/pages/ManageUser'
 import Profile from '@/pages/Profile'
+import Favorites from './pages/Favorites'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -39,6 +40,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="manage-listing/:id" element={<ManageProperty />} />
               <Route path="manage-account" element={<ManageUser />} />
               <Route path="profile" element={<Profile />} />
+              <Route path="favorites" element={<Favorites />} />
             </Route>
            <Route path="login" element={<PublicRoute><Login /></PublicRoute>} />
           <Route path="sign-up" element={<PublicRoute><SignUp /></PublicRoute>} />

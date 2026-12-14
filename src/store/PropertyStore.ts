@@ -7,14 +7,19 @@ export const propertyStore = create<PropertyStore>((set) => ({
     isLoading: false,
     error: null,
     property: null,
-    properties: [],
+    results: null,
+    data: null,
     
-    fetchProperties: async () => {
+    fetchProperties: async (params: string[] | null) => {
         console.log("Fetching properties...");
-        set({ isLoading: true, error: null });
+        set({ isLoading: true, error: null, data: null });
         try {
-            const response = await axiosInstance.get('/property');
-            set({ properties: response.data });
+            var query = "?";
+            if (params){
+                query = query + params.join("?");
+            }
+            const response = await axiosInstance.get('/property' + query);
+            set({ data: response.data });
             console.log("Properties data fetched.");
         } catch (error) {
             const err = error as AxiosError<{ message: string }>;

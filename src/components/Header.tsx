@@ -4,6 +4,8 @@ import Logo from '@/assets/header-logo.svg';
 import { Link } from 'react-router-dom';
 import {useAuth} from '@/hooks/useAuth';
 import { useEffect } from 'react';
+import LikeIcon from './Assets/LikeIcon';
+import { getBlobUrl } from '@/lib/blob';
 
 
 const Header = () => {
@@ -17,10 +19,7 @@ const Header = () => {
   }, [roles]);
 
   const getProfilePicture = () => {
-  if (user?.profilePicture) {
-    return import.meta.env.VITE_BACKEND_BASE_URL + user.profilePicture;
-  }
-  return PersonLogo;
+    return getBlobUrl(user?.profilePicture) ?? PersonLogo;
 };
 
   return (
@@ -53,7 +52,12 @@ const Header = () => {
       <div className='flex items-center gap-4'>
         <SearchHeader />
         <div className='flex items-center gap-2 cursor-pointer'>
-            <Link to={user ? roles?.includes("Agent") ? `/agent/${user.id}` : "/profile" : "/login"} className="flex items-center">
+          {roles?.includes("Customer") && (
+            <Link to={"/favorites"} className="bg-[#EBF2E8] hover:bg-gray-200 p-2 rounded-full transition-colors">
+              <LikeIcon selected={false}/>
+            </Link>
+          )}
+          <Link to={user ? roles?.includes("Agent") ? `/agent/${user.id}` : "/profile" : "/login"} className="flex items-center">
             <img src={getProfilePicture()} alt="User Profile" className="w-8 h-8 rounded-full ml-4" />
             </Link>
             {user ? (

@@ -1,7 +1,8 @@
 import {useState} from 'react'
+import { getBlobUrl } from '@/lib/blob'
 
 const ImageSlider = ({ images }: { images: string[] }) => {
-    const baseUrl = import.meta.env.VITE_BACKEND_BASE_URL;
+    const urls = images.map((image) => getBlobUrl(image) ?? '');
 
     const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -13,7 +14,7 @@ const ImageSlider = ({ images }: { images: string[] }) => {
     const slideStyles: React.CSSProperties = {
         width: '100%',
         height: '100%',
-        backgroundImage: `url(${baseUrl+images[currentIndex]})`,
+        backgroundImage: `url(${urls[currentIndex]})`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
     };

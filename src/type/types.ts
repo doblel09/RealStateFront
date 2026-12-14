@@ -23,13 +23,20 @@ export type PropertyStore = {
     isLoading: boolean;
     error: string | null;
     property: PropertyType | null;
-    properties: PropertyType[];
-    fetchProperties: () => Promise<void>;
+    data: PropertiesType | null;
+    fetchProperties: (params: string []| null) => Promise<void>;
     fetchPropertyById: (id: number) => Promise<void>;
     updateProperty: (propertyType: FormData) => Promise<void>;
     deleteProperty: (id: number) => Promise<void>;
     createProperty: (propertyType: FormData) => Promise<void>;
     fetchPropertyByUniqueCode: (uniqueCode: string) => Promise<void>;
+}
+
+export type PropertiesType = {
+    pageNumber: number;
+    pageSize: number;
+    totalCount: number;
+    properties: PropertyType[] | null;
 }
 
 export type PropertyType = {
@@ -103,14 +110,14 @@ export type ImprovementStore = {
 }
 
 export type OfferType = {
-    id: number;
+    id?: number;
     amount: number;
-    date: Date;
-    status: number;
+    date?: Date;
+    status?: number;
     propertyId: number;
-    property: PropertyType | null;
-    clientId: string;
-    clientName: string;
+    property?: PropertyType | null;
+    customerId: string;
+    customerName?: string;
     agentId: string;
 }
 
@@ -119,28 +126,29 @@ export type OfferStore = {
     error: string | null;
     offer: OfferType | null;
     offers: OfferType[];
-    fetchOffers: () => Promise<void>;
     fetchOffersByPropertyId: (id: number) => Promise<void>;
     fetchOfferById: (id: number) => Promise<void>;
-    deleteOffer: (offer: OfferType) => Promise<void>;
+    deleteOffer: (id: number) => Promise<void>;
     createOffer: (offer: OfferType) => Promise<void>;
     updateOffer: (offer: OfferType) => Promise<void>;
+    toggleOfferStatus: (id: number, accept: boolean) => Promise<void>;
 }
 
 export type FavoriteType = {
-    id: number;
-    clientId: string;
-    propertyId: number;
+    id?: number;
+    customerId?: string;
+    propertyId: number | undefined;
 }
 
 export type FavoriteStore = {
     isLoading: boolean;
     error: string | null;
     favorite: FavoriteType | null;
-    favorites: FavoriteType[];
-    fetchFavoritesByClientId: (clientId: string) => Promise<void>;
+    favoriteProperties: PropertyType[];
+    isFavorite: (propertyId: number) => Promise<boolean>;
+    fetchFavoritesByCustomer: () => Promise<void>;
     deleteFavorite: (id: number) => Promise<void>;
-    createFavorite: (favorite: FavoriteType) => Promise<void>;
+    createFavorite: (propertyId: number) => Promise<void>;
 }
 
 export type AgentType = {
@@ -154,6 +162,14 @@ export type AgentType = {
     properties?: PropertyType[];
 }
 
+export type PropertyImage = {
+  id: string;
+  url: string;
+  name: string;
+  originalPath?: string; // Para almacenar la ruta original del backend
+  file?: File; // Para almacenar el archivo seleccionado por el usuario
+};
+
 export type ListingType = {
   id: number;
   description: string;
@@ -165,13 +181,14 @@ export type AgentStore = {
     isLoading: boolean;
     error: string | null;
     agent: AgentType | null;
-    listings: ListingType[];
+    data: PropertiesType | null;
     agents: AgentType[];
     fetchAgents: () => Promise<void>;
     fetchAgentById: (id: string) => Promise<void>;
     fetchAgentProperties: (id: string) => Promise<void>;
     fetchAgentListings: (id: string) => Promise<void>;
     deleteAgentListing: (id: number) => Promise<void>;
+    updateListingStatus: (id: number) => void;
 }
 
 export type UserType = {
